@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aim Trainer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #000;
+      font-family: 'Segoe UI', sans-serif;
+      color: #fff;
+      overflow: hidden;
+    }
+
+    canvas {
+      position: fixed;
+      top: 0; left: 0;
+      z-index: 0;
+    }
+
+    /* ── HUD ── */
+    #hud {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    /* Crosshair */
+    #hud::before,
+    #hud::after {
+      content: '';
+      position: absolute;
+      top: 50%; left: 50%;
+      background: rgba(255,255,255,0.85);
+    }
+    #hud::before {
+      width: 2px; height: 18px;
+      transform: translate(-50%, -50%);
+    }
+    #hud::after {
+      width: 18px; height: 2px;
+      transform: translate(-50%, -50%);
+    }
+
+    /* Stats bar */
+    #stats-bar {
+      position: absolute;
+      top: 16px; left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 32px;
+      background: rgba(0,0,0,0.45);
+      padding: 8px 24px;
+      border-radius: 8px;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    #timer { color: #fff; }
+    #timer.urgent { color: #ff4444; }
+    #hits-display { color: #4aff7a; }
+    #accuracy-display { color: #4ac8ff; }
+
+    /* ── MENU ── */
+    #menu {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      background: rgba(0,0,0,0.72);
+    }
+
+    #menu h1 {
+      font-size: 52px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      text-shadow: 0 0 30px rgba(74,200,255,0.6);
+    }
+
+    #menu p {
+      color: #aaa;
+      font-size: 15px;
+    }
+
+    .diff-row {
+      display: flex;
+      gap: 12px;
+    }
+
+    .diff-btn {
+      padding: 10px 28px;
+      border: 2px solid #555;
+      background: transparent;
+      color: #ccc;
+      font-size: 15px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .diff-btn:hover { border-color: #4ac8ff; color: #4ac8ff; }
+    .diff-btn.selected { border-color: #4aff7a; color: #4aff7a; background: rgba(74,255,122,0.08); }
+
+    #start-btn {
+      margin-top: 8px;
+      padding: 14px 56px;
+      background: #4ac8ff;
+      color: #000;
+      font-size: 18px;
+      font-weight: 800;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    #start-btn:hover { background: #7adeff; transform: scale(1.04); }
+    #start-btn:active { transform: scale(0.97); }
+
+    /* ── RESULTS ── */
+    #results {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 10;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      background: rgba(0,0,0,0.78);
+    }
+
+    #results h2 {
+      font-size: 40px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      text-shadow: 0 0 24px rgba(74,255,122,0.5);
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px 40px;
+      text-align: center;
+      background: rgba(255,255,255,0.05);
+      padding: 24px 40px;
+      border-radius: 12px;
+    }
+
+    .result-label {
+      color: #888;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .result-value {
+      color: #fff;
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    #final-score-wrap {
+      font-size: 22px;
+      color: #4ac8ff;
+      font-weight: 700;
+    }
+
+    #play-again-btn {
+      margin-top: 8px;
+      padding: 14px 56px;
+      background: #4aff7a;
+      color: #000;
+      font-size: 18px;
+      font-weight: 800;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    #play-again-btn:hover { background: #7affaa; transform: scale(1.04); }
+    #play-again-btn:active { transform: scale(0.97); }
+  </style>
+</head>
+<body>
+
+  <!-- HUD (shown during gameplay) -->
+  <div id="hud">
+    <div id="stats-bar">
+      <span id="timer">60s</span>
+      <span id="hits-display">Hits: 0</span>
+      <span id="accuracy-display">Acc: 0%</span>
+    </div>
+  </div>
+
+  <!-- Menu screen -->
+  <div id="menu">
+    <h1>Aim Trainer</h1>
+    <p>Click targets to score. 60 seconds on the clock.</p>
+    <div class="diff-row">
+      <button class="diff-btn selected" data-diff="easy">Easy</button>
+      <button class="diff-btn" data-diff="medium">Medium</button>
+      <button class="diff-btn" data-diff="hard">Hard</button>
+    </div>
+    <button id="start-btn">Start Game</button>
+  </div>
+
+  <!-- Results screen -->
+  <div id="results">
+    <h2>Round Over</h2>
+    <div class="result-grid">
+      <div class="result-label">Hits</div>
+      <div class="result-label">Misses</div>
+      <div class="result-value" id="r-hits">0</div>
+      <div class="result-value" id="r-misses">0</div>
+      <div class="result-label">Accuracy</div>
+      <div class="result-label">Score</div>
+      <div class="result-value" id="r-accuracy">0%</div>
+      <div class="result-value" id="r-score">0</div>
+    </div>
+    <button id="play-again-btn">Play Again</button>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
